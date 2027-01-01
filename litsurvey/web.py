@@ -211,6 +211,11 @@ class Handler(BaseHTTPRequestHandler):
                 info["cli_tool"] = cfg["cli_tool"]
                 info["openai_key"] = bool(cfg["openai_api_key"])
                 info["anthropic_key"] = bool(cfg["anthropic_api_key"])
+                try:
+                    import importlib.util
+                    info["browser_available"] = importlib.util.find_spec("playwright") is not None
+                except Exception:  # noqa: BLE001
+                    info["browser_available"] = False
                 return self._json(info)
             if parts[:2] == ["api", "update"]:
                 return self._json(update_status())
@@ -259,17 +264,38 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(length) or b"{}")
         except ValueError:
             return self._json({"error": "bad JSON"}, 400)
+        if parts[:2] == ["api", "import"]:
+            from .sources import importer
+            filename = str(body.get("filename") or "import.csv")
+            fmt = str(body.get("fmt") or os.path.splitext(filename)[1].lstrip(".") or "csv")
+            content = body.get("content") or ""
+            source = str(body.get("source") or "ieee_import")
+            try:
+                plist = importer.import_text(content, fmt, source=source)
+            except ValueError as e:
+                return self._json({"error": str(e)}, 400)
+            params = {"text": filename, "source": source}
+            result = {"papers": plist, "stats": {source: len(plist)}}
+            run_id, _ = ops.save("import", params, result)
+            return self._json({"run_id": run_id, "mode": "import", "result": result})
         if parts[:2] == ["api", "jobs"]:
             mode = body.get("mode")
             if mode not in ops.MODES:
                 return self._json({"error": f"unknown mode {mode!r}"}, 400)
             params = {k: body.get(k) for k in ("text", "n", "year_from", "backend", "model", "rounds",
-                                               "pick", "base_url", "timeout")}
+                                               "pick", "base_url", "timeout", "search_mode", "sources",
+                                               "headless", "use_cache")}
             params = {k: v for k, v in params.items() if v not in (None, "", [])}
             if "n" in params:
                 params["n"] = int(params["n"])
             if "year_from" in params:
                 params["year_from"] = int(params["year_from"])
+            if "headless" in params:
+                params["headless"] = bool(params["headless"])
+            if "use_cache" in params:
+                params["use_cache"] = bool(params["use_cache"])
+            if isinstance(params.get("sources"), str):
+                params["sources"] = [s.strip() for s in params["sources"].split(",") if s.strip()]
             # No "out" here: the page offers downloads, and a server that writes
             # wherever a request says is a file-overwrite primitive.
             try:

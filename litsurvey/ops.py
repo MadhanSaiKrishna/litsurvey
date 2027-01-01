@@ -62,7 +62,10 @@ def run_mode(mode, params, progress=None):
             text = text[4:]
     if mode == "search":
         plist, stats = run_search(text, limit=n, year_from=params.get("year_from"),
-                                  sources=params.get("sources"))
+                                  sources=params.get("sources"),
+                                  search_mode=params.get("search_mode") or "api",
+                                  headless=params.get("headless"),
+                                  use_cache=params.get("use_cache"))
         return {"papers": plist[:n], "stats": stats}
     if mode == "paper":
         return {"papers": [paper_record(text, progress)]}

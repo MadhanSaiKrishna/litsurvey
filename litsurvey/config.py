@@ -38,6 +38,9 @@ ENV_MAP = {
     "cli_effort": ("LITSURVEY_CLI_EFFORT",),
     "update_check": ("LITSURVEY_UPDATE_CHECK",),
     "agent_timeout": ("LITSURVEY_AGENT_TIMEOUT",),
+    "browser_headless": ("LITSURVEY_BROWSER_HEADLESS",),
+    "browser_cache": ("LITSURVEY_BROWSER_CACHE",),
+    "browser_cache_ttl": ("LITSURVEY_CACHE_TTL",),
 }
 
 DEFAULTS = {
@@ -55,6 +58,9 @@ DEFAULTS = {
     "cli_effort": "",
     "update_check": "",
     "agent_timeout": "",
+    "browser_headless": "",
+    "browser_cache": "",
+    "browser_cache_ttl": "",
 }
 
 

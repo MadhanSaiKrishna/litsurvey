@@ -70,6 +70,13 @@ def cmd_list_mode(mode):
         if mode == "search":
             params["year_from"] = args.year_from
             params["sources"] = args.sources.split(",") if args.sources else None
+            params["search_mode"] = args.mode
+            if args.headed:
+                params["headless"] = False
+            elif args.headless:
+                params["headless"] = True
+            if args.no_cache:
+                params["use_cache"] = False
         else:
             params["pick"] = getattr(args, "pick", None)
             params["sort"] = getattr(args, "sort", "relevance")
@@ -320,6 +327,18 @@ def cmd_doctor(args):
     sys.exit(0 if ok else 1)
 
 
+def cmd_import(args):
+    from .sources import importer
+    plist = importer.import_file(args.file, source=args.source)
+    params = {"text": args.file, "source": args.source}
+    result = {"papers": plist, "stats": {args.source: len(plist)}}
+    _print_papers(args, plist)
+    run_id, written = ops.save("import", params, result, out=args.out)
+    for w in written:
+        print(f"[saved] {w}", file=sys.stderr)
+    print(f"[run] {run_id}", file=sys.stderr)
+
+
 def cmd_web(args):
     from . import web
     web.serve(port=args.port, open_browser=not args.no_browser)
@@ -334,15 +353,33 @@ def build_parser():
     ap.add_argument("--debug", action="store_true", help="print every HTTP request to stderr")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
-    p = sub.add_parser("search", help="keyword search across OpenAlex + Semantic Scholar + arXiv")
+    p = sub.add_parser("search", help="keyword search across OpenAlex + Semantic Scholar + arXiv (+ optional IEEE browser)")
     p.add_argument("text", metavar="QUERY")
     p.add_argument("--year-from", type=int, metavar="YEAR")
     p.add_argument("--sources", help="comma list from openalex,s2,arxiv,pubmed,techrxiv,researchsquare,"
-                                     "iacr,europepmc,crossref (default: all except europepmc and crossref, "
-                                     "which repeat sources already in the list)")
+                                     "iacr,europepmc,crossref,ieee_browser (default: all except europepmc, "
+                                     "crossref, and ieee_browser)")
+    p.add_argument("--mode", choices=["api", "browser", "hybrid"], default="api",
+                   help="search backend mode: api (default), browser (IEEE Xplore via Playwright), "
+                        "or hybrid (API + IEEE Xplore)")
+    hl = p.add_mutually_exclusive_group()
+    hl.add_argument("--headless", action="store_true", help="run browser source headless (default)")
+    hl.add_argument("--headed", action="store_true",
+                    help="show Chromium window (useful once for institutional login/verification)")
+    p.add_argument("--no-cache", action="store_true", help="bypass local browser cache for this run")
     p.add_argument("--scholar", action="store_true", help="also print a Google Scholar URL for the query")
     _add_list_opts(p)
     p.set_defaults(fn=cmd_list_mode("search"))
+
+    p = sub.add_parser("import", help="import manually exported IEEE Xplore CSV or BibTeX into history/exports")
+    p.add_argument("file", metavar="FILE", help="path to exported .csv or .bib file")
+    p.add_argument("--source", default="ieee_import", help="source label to attach (default ieee_import)")
+    p.add_argument("--sort", choices=["relevance", "citations", "year"], default="relevance")
+    p.add_argument("--abstracts", action="store_true", help="show abstract snippets")
+    p.add_argument("--json", action="store_true", help="print JSON to stdout")
+    p.add_argument("--out", metavar="FILE",
+                   help="also write results; extension picks the format: .bib .ris .csv .json .md")
+    p.set_defaults(fn=cmd_import)
 
     for mode, helptext in (("paper", "one paper's full record (abstract, DOI, ids); --out x.bib for its BibTeX"),
                            ("cites", "papers citing the given paper (forward snowball)"),

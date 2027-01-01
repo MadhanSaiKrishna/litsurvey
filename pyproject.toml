@@ -25,6 +25,7 @@ dependencies = []
 
 [project.optional-dependencies]
 dev = ["pytest>=7"]
+browser = ["playwright>=1.40", "beautifulsoup4>=4.12"]
 
 [project.urls]
 Homepage = "https://github.com/udaykdk/litsurvey"
